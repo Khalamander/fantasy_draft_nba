@@ -34,8 +34,8 @@ y = df[target]
 # --- 3. Temporal Train-Test Split ---
 
 # Find the most recent season for testing
-most_recent_season = df['season'].max()
-print(f"Using season {most_recent_season} for testing.")
+most_recent_season = 2024
+print(f"Using season {most_recent_season} for testing to get a realistic performance score.")
 
 # Split data based on the season
 train_indices = df[df['season'] < most_recent_season].index
