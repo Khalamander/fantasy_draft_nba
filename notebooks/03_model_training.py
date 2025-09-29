@@ -21,6 +21,12 @@ target = 'target_fppg'
 # Use all lagged columns as features, plus age and experience
 features = [col for col in df.columns if '_lag_1' in col] + ['age', 'experience']
 
+# --- THIS IS THE FIX: Remove the proxy feature ---
+proxy_feature = 'fantasy_points_per_game_lag_1'
+if proxy_feature in features:
+    print(f"Removing proxy feature: {proxy_feature}")
+    features.remove(proxy_feature)
+
 # One-hot encode the 'pos' column
 df = pd.get_dummies(df, columns=['pos'], prefix='pos')
 
@@ -33,13 +39,15 @@ y = df[target]
 
 # --- 3. Temporal Train-Test Split ---
 
-# Find the most recent season for testing
-most_recent_season = 2024
-print(f"Using season {most_recent_season} for testing to get a realistic performance score.")
+# Perform a 70/30 temporal split for more robust backtesting
+training_cutoff_season = 2020
+
+print(f"Training on seasons up to {training_cutoff_season}.")
+print(f"Testing on seasons after {training_cutoff_season} and before 2025.")
 
 # Split data based on the season
-train_indices = df[df['season'] < most_recent_season].index
-test_indices = df[df['season'] == most_recent_season].index
+train_indices = df[df['season'] <= training_cutoff_season].index
+test_indices = df[(df['season'] > training_cutoff_season) & (df['season'] < 2025)].index
 
 X_train, X_test = X.loc[train_indices], X.loc[test_indices]
 y_train, y_test = y.loc[train_indices], y.loc[test_indices]
