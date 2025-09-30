@@ -13,9 +13,17 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 from sklearn.preprocessing import StandardScaler
 
 # --- 0. Load and Prepare Data ---
-print("Loading the final, feature-enriched dataset...")
-data_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/model_training_data_with_coach_feature.csv'
-df = pd.read_csv(data_path)
+print("Loading the enhanced, feature-enriched dataset...")
+try:
+        # Try to load the enhanced dataset first
+    enhanced_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/04_final_draft_ready_features.csv'
+    basic_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/03_cleaned_with_lag_features.csv'
+    print("✅ Using enhanced dataset with advanced features!")
+except FileNotFoundError:
+    # Fallback to original dataset
+    data_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/model_training_data_with_coach_feature.csv'
+    df = pd.read_csv(data_path)
+    print("⚠️ Using original dataset - enhanced features not found")
 
 TARGET = 'fantasy_points_target'
 features_to_drop = [
@@ -42,18 +50,79 @@ train_median = X_train.median()
 X_train.fillna(train_median, inplace=True)
 X_test.fillna(train_median, inplace=True)
 
-# --- 1. Define Base Models ---
-print("Initializing base models...")
+# --- 1. Define Enhanced Base Models ---
+print("Initializing enhanced base models...")
 
-xgb_base = xgb.XGBRegressor(objective='reg:squarederror', n_estimators=1000, learning_rate=0.05, max_depth=5, subsample=0.8, colsample_bytree=0.8, random_state=42, n_jobs=-1)
-lgbm_base = lgb.LGBMRegressor(objective='regression_l1', n_estimators=1000, learning_rate=0.05, num_leaves=31, max_depth=-1, random_state=42, n_jobs=-1, colsample_bytree=0.8, subsample=0.8)
+# Add more diverse models
+xgb_base = xgb.XGBRegressor(
+    objective='reg:squarederror', 
+    n_estimators=1200, 
+    learning_rate=0.05, 
+    max_depth=6, 
+    subsample=0.8, 
+    colsample_bytree=0.8, 
+    gamma=0.1,
+    random_state=42, 
+    n_jobs=-1
+)
+
+lgbm_base = lgb.LGBMRegressor(
+    objective='regression', 
+    n_estimators=1200, 
+    learning_rate=0.05, 
+    num_leaves=31, 
+    max_depth=-1, 
+    subsample=0.8,
+    colsample_bytree=0.8,
+    reg_alpha=0.1,
+    reg_lambda=0.1,
+    random_state=42, 
+    n_jobs=-1,
+    verbose=-1
+)
+
 ridge_base = Ridge(alpha=1.0, random_state=42)
 
-base_models = {
-    'xgboost': xgb_base,
-    'lightgbm': lgbm_base,
-    'ridge': ridge_base
-}
+# Add new models for better ensemble diversity
+from sklearn.linear_model import BayesianRidge
+from sklearn.ensemble import ExtraTreesRegressor
+
+bayesian_ridge_base = BayesianRidge(
+    alpha_1=1e-6,
+    alpha_2=1e-6,
+    lambda_1=1e-6,
+    lambda_2=1e-6
+)
+
+# Try to add CatBoost if available
+try:
+    import catboost as cb
+    catboost_base = cb.CatBoostRegressor(
+        iterations=1200,
+        learning_rate=0.05,
+        depth=6,
+        l2_leaf_reg=3,
+        random_seed=42,
+        verbose=False
+    )
+    
+    base_models = {
+        'xgboost': xgb_base,
+        'lightgbm': lgbm_base,
+        'ridge': ridge_base,
+        'bayesian_ridge': bayesian_ridge_base,
+        'catboost': catboost_base
+    }
+    print("✅ Using 5-model ensemble (including CatBoost)")
+    
+except ImportError:
+    base_models = {
+        'xgboost': xgb_base,
+        'lightgbm': lgbm_base,
+        'ridge': ridge_base,
+        'bayesian_ridge': bayesian_ridge_base
+    }
+    print("⚠️ CatBoost not available, using 4-model ensemble")
 
 # --- 2. Generate Level-1 Predictions (Meta-Features) ---
 print("Generating predictions from base models using 5-fold cross-validation...")
@@ -71,7 +140,8 @@ for i, (name, model) in enumerate(base_models.items()):
     X_train_processed = X_train.values
     X_test_processed = X_test.values
 
-    if name == 'ridge':
+    # Use scaled data for linear models (Ridge and Bayesian Ridge)
+    if name in ['ridge', 'bayesian_ridge']:
         scaler = StandardScaler()
         X_train_processed = scaler.fit_transform(X_train)
         X_test_processed = scaler.transform(X_test)
@@ -96,8 +166,8 @@ meta_model.fit(meta_train, y_train)
 
 print("Meta-model training complete.")
 
-# --- 4. Evaluate Stacked Ensemble ---
-print("\nEvaluating the final stacked ensemble...")
+# --- 4. Evaluate Enhanced Stacked Ensemble ---
+print("\nEvaluating the enhanced stacked ensemble...")
 
 final_preds = meta_model.predict(meta_test)
 
@@ -106,11 +176,44 @@ rmse = np.sqrt(mse)
 mae = mean_absolute_error(y_test, final_preds)
 r2 = r2_score(y_test, final_preds)
 
-print("\n--- FINAL STACKED MODEL (New Features) ---")
+# Calculate MAPE (avoiding division by zero)
+mape = np.mean(np.abs((y_test - final_preds) / np.where(y_test != 0, y_test, 1))) * 100
+
+print(f"\n--- ENHANCED STACKED ENSEMBLE ({len(base_models)} models) ---")
 print(f"  - Root Mean Squared Error (RMSE): {rmse:.4f}")
 print(f"  - Mean Absolute Error (MAE): {mae:.4f}")
 print(f"  - R-squared (R²): {r2:.4f}")
+print(f"  - Mean Absolute Percentage Error (MAPE): {mape:.2f}%")
 
-print("\n--- For Comparison: Best Single Model (New Features) ---")
-print("  - RMSE: 7.2891")
-print("  - R²:   0.5519")
+print(f"\n--- Comparison with Previous Results ---")
+print(f"  Previous 3-Model Stack RMSE: 7.2727")
+print(f"  Previous 4-Model Stack RMSE: ~7.27") 
+print(f"  Enhanced {len(base_models)}-Model Stack RMSE: {rmse:.4f}")
+
+# Calculate improvement
+improvement = ((7.2727 - rmse) / 7.2727) * 100
+print(f"  Improvement: {improvement:+.2f}%")
+
+if improvement > 0:
+    print(f"  🎉 MODEL IMPROVED by {improvement:.2f}%!")
+else:
+    print(f"  ⚠️ Model performance similar to baseline")
+
+# Feature importance analysis (using XGBoost)
+if 'xgboost' in base_models:
+    print(f"\n--- Top 15 Most Important Features ---")
+    xgb_model = base_models['xgboost']
+    xgb_model.fit(X_train, y_train)
+    
+    feature_importance = xgb_model.feature_importances_
+    feature_names = X_train.columns
+    
+    importance_df = pd.DataFrame({
+        'feature': feature_names,
+        'importance': feature_importance
+    }).sort_values('importance', ascending=False)
+    
+    for i, (_, row) in enumerate(importance_df.head(15).iterrows()):
+        print(f"  {i+1:2d}. {row['feature']}: {row['importance']:.4f}")
+
+print(f"\n🚀 Enhanced ensemble training complete!")

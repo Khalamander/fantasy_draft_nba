@@ -1,5 +1,7 @@
 # Ignore processed data files
 /data/processed/
+/data/raw/
+/data
 
 # Ignore python cache
 __pycache__/
