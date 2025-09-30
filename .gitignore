@@ -7,3 +7,4 @@ __pycache__/
 
 # Ignore OS-specific files
 .DS_Store
+\n# Generated data and models\n/data/processed/\n/models/
