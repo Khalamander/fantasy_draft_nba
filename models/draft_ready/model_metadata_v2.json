@@ -1,0 +1,70 @@
+{
+  "model_version": "v2",
+  "model_type": "stacked_ensemble",
+  "base_models": [
+    "xgboost",
+    "lightgbm",
+    "ridge",
+    "bayesian_ridge",
+    "catboost"
+  ],
+  "n_base_models": 5,
+  "meta_model": "Ridge",
+  "n_features": 112,
+  "train_samples": 477420,
+  "test_samples": 9356,
+  "cv_folds": 5,
+  "performance": {
+    "rmse": 7.187020189759077,
+    "mae": 5.486856051887316,
+    "r2": 0.5643579677612875,
+    "mape": 122.15371202654579
+  },
+  "feature_importance": [
+    {
+      "feature": "fantasy_points_roll_avg_10",
+      "importance": 0.44063377380371094
+    },
+    {
+      "feature": "fantasy_points_roll_avg_5",
+      "importance": 0.10115954279899597
+    },
+    {
+      "feature": "MIN_roll_avg_3",
+      "importance": 0.07004126161336899
+    },
+    {
+      "feature": "fantasy_points_roll_avg_3",
+      "importance": 0.03446155786514282
+    },
+    {
+      "feature": "MIN_roll_avg_5",
+      "importance": 0.02574632503092289
+    },
+    {
+      "feature": "exp_usage_interaction",
+      "importance": 0.013076734729111195
+    },
+    {
+      "feature": "MIN_lag1",
+      "importance": 0.01068450603634119
+    },
+    {
+      "feature": "rest_long_rest",
+      "importance": 0.007539847865700722
+    },
+    {
+      "feature": "usage_rate_roll_5",
+      "importance": 0.007133061066269875
+    },
+    {
+      "feature": "opponentteamName_Spurs",
+      "importance": 0.006703461520373821
+    }
+  ],
+  "created_at": "2025-10-01T01:55:49.140516",
+  "data_source": "04_final_draft_ready_features.csv",
+  "train_seasons": "Pre-2023",
+  "test_seasons": "2023+",
+  "improvement_over_baseline": 1.178101808694475
+}

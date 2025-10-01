@@ -15,15 +15,21 @@ from sklearn.preprocessing import StandardScaler
 # --- 0. Load and Prepare Data ---
 print("Loading the enhanced, feature-enriched dataset...")
 try:
-        # Try to load the enhanced dataset first
-    enhanced_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/04_final_draft_ready_features.csv'
-    basic_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/03_cleaned_with_lag_features.csv'
+    # Try to load the enhanced dataset first
+    enhanced_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/renamed_datasets/04_final_draft_ready_features.csv'
+    df = pd.read_csv(enhanced_path)
     print("✅ Using enhanced dataset with advanced features!")
 except FileNotFoundError:
-    # Fallback to original dataset
-    data_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/model_training_data_with_coach_feature.csv'
-    df = pd.read_csv(data_path)
-    print("⚠️ Using original dataset - enhanced features not found")
+    try:
+        # Try basic cleaned dataset
+        basic_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/renamed_datasets/03_cleaned_with_lag_features.csv'
+        df = pd.read_csv(basic_path)
+        print("⚠️ Using basic cleaned dataset")
+    except FileNotFoundError:
+        # Fallback to original dataset
+        data_path = '/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/data/processed/model_training_data_with_coach_feature.csv'
+        df = pd.read_csv(data_path)
+        print("⚠️ Using original dataset - enhanced features not found")
 
 TARGET = 'fantasy_points_target'
 features_to_drop = [
@@ -217,3 +223,94 @@ if 'xgboost' in base_models:
         print(f"  {i+1:2d}. {row['feature']}: {row['importance']:.4f}")
 
 print(f"\n🚀 Enhanced ensemble training complete!")
+
+# --- 5. Save Model Artifacts ---
+print("\n--- Saving Model Artifacts ---")
+
+import joblib
+import json
+import os
+from datetime import datetime
+
+# Create models directory if it doesn't exist
+MODEL_SAVE_PATH = "/Users/khaledalikhan/Desktop/Projects/fantasy_draft_model/models/"
+os.makedirs(MODEL_SAVE_PATH, exist_ok=True)
+
+# Save all base models
+print("Saving base models...")
+for name, model in base_models.items():
+    model_path = f"{MODEL_SAVE_PATH}/base_model_{name}_v2.joblib"
+    joblib.dump(model, model_path)
+    print(f"  ✅ Saved {name}: {model_path}")
+
+# Save meta-model
+meta_path = f"{MODEL_SAVE_PATH}/meta_model_v2.joblib"
+joblib.dump(meta_model, meta_path)
+print(f"  ✅ Saved meta-model: {meta_path}")
+
+# Save feature columns
+feature_path = f"{MODEL_SAVE_PATH}/feature_columns_v2.json"
+with open(feature_path, 'w') as f:
+    json.dump(list(X_train.columns), f, indent=2)
+print(f"  ✅ Saved feature list: {feature_path}")
+
+# Save preprocessing objects (scaler and median values)
+preprocessing_path = f"{MODEL_SAVE_PATH}/preprocessing_v2.joblib"
+preprocessing_objects = {
+    'train_median': train_median,
+    'feature_columns': list(X_train.columns),
+    'features_to_drop': features_to_drop,
+    'target_column': TARGET
+}
+joblib.dump(preprocessing_objects, preprocessing_path)
+print(f"  ✅ Saved preprocessing objects: {preprocessing_path}")
+
+# Save model metadata
+metadata = {
+    'model_version': 'v2',
+    'model_type': 'stacked_ensemble',
+    'base_models': list(base_models.keys()),
+    'n_base_models': len(base_models),
+    'meta_model': 'Ridge',
+    'n_features': len(X_train.columns),
+    'train_samples': len(X_train),
+    'test_samples': len(X_test),
+    'cv_folds': NFOLDS,
+    'performance': {
+        'rmse': float(rmse),
+        'mae': float(mae),
+        'r2': float(r2),
+        'mape': float(mape)
+    },
+    'feature_importance': importance_df.head(10).to_dict('records') if 'xgboost' in base_models else None,
+    'created_at': datetime.now().isoformat(),
+    'data_source': '04_final_draft_ready_features.csv',
+    'train_seasons': 'Pre-2023',
+    'test_seasons': '2023+',
+    'improvement_over_baseline': float(improvement)
+}
+
+metadata_path = f"{MODEL_SAVE_PATH}/model_metadata_v2.json"
+with open(metadata_path, 'w') as f:
+    json.dump(metadata, f, indent=2)
+print(f"  ✅ Saved metadata: {metadata_path}")
+
+# Save ensemble predictions for analysis
+predictions_df = pd.DataFrame({
+    'actual': y_test.values,
+    'predicted': final_preds,
+    'residual': y_test.values - final_preds
+})
+predictions_path = f"{MODEL_SAVE_PATH}/test_predictions_v2.csv"
+predictions_df.to_csv(predictions_path, index=False)
+print(f"  ✅ Saved predictions: {predictions_path}")
+
+print(f"\n🎯 All model artifacts saved to: {MODEL_SAVE_PATH}")
+print(f"📊 Model Performance Summary:")
+print(f"   - RMSE: {rmse:.4f}")
+print(f"   - R²: {r2:.4f}")
+print(f"   - Improvement: {improvement:+.2f}%")
+print(f"   - Models: {len(base_models)} base + 1 meta")
+print(f"   - Features: {len(X_train.columns)}")
+
+print(f"\n✅ Model ready for production use!")
